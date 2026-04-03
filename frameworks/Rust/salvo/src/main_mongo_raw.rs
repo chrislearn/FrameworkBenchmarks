@@ -3,7 +3,6 @@
 // #[global_allocator]
 // static GLOBAL: mimalloc::MiMalloc = mimalloc::MiMalloc;
 
-use std::cmp;
 use std::thread::available_parallelism;
 use std::time::Duration;
 
@@ -47,7 +46,7 @@ async fn world_row(res: &mut Response, depot: &mut Depot) -> Result<(), Error> {
 #[handler]
 async fn queries(req: &mut Request, depot: &mut Depot, res: &mut Response) -> Result<(), Error> {
     let count = req.query::<u16>("q").unwrap_or(1);
-    let count = cmp::min(500, cmp::max(1, count));
+    let count = count.clamp(1, 500);
 
     let mut rng = SmallRng::from_os_rng();
     let mut ids: Vec<i32> = Vec::with_capacity(count as usize);
@@ -68,7 +67,7 @@ async fn queries(req: &mut Request, depot: &mut Depot, res: &mut Response) -> Re
 #[handler]
 async fn updates(req: &mut Request, depot: &mut Depot, res: &mut Response) -> Result<(), Error> {
     let count = req.query::<u16>("q").unwrap_or(1);
-    let count = cmp::min(500, cmp::max(1, count));
+    let count = count.clamp(1, 500);
 
     let mut rng = SmallRng::from_os_rng();
 

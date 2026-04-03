@@ -3,7 +3,6 @@
 // #[global_allocator]
 // static GLOBAL: mimalloc::MiMalloc = mimalloc::MiMalloc;
 
-use std::cmp;
 use std::fmt::Write;
 use std::thread::available_parallelism;
 
@@ -62,7 +61,7 @@ impl WorldsHandler {
 impl Handler for WorldsHandler {
     async fn handle(&self, req: &mut Request, _depot: &mut Depot, res: &mut Response, _ctrl: &mut FlowCtrl) {
         let count = req.query::<u16>("q").unwrap_or(1);
-        let count = cmp::min(500, cmp::max(1, count));
+        let count = count.clamp(1, 500);
         let worlds = self.conn.get_worlds(count).await.unwrap();
 
         let data = serde_json::to_vec(&worlds).unwrap();
@@ -89,7 +88,7 @@ impl UpdatesHandler {
 impl Handler for UpdatesHandler {
     async fn handle(&self, req: &mut Request, _depot: &mut Depot, res: &mut Response, _ctrl: &mut FlowCtrl) {
         let count = req.query::<u16>("q").unwrap_or(1);
-        let count = cmp::min(500, cmp::max(1, count));
+        let count = count.clamp(1, 500);
         let worlds = self.conn.update(count).await.unwrap();
 
         let data = serde_json::to_vec(&worlds).unwrap();

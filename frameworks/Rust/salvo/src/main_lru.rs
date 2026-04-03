@@ -3,7 +3,6 @@
 // #[global_allocator]
 // static GLOBAL: mimalloc::MiMalloc = mimalloc::MiMalloc;
 
-use std::cmp;
 use std::num::NonZeroUsize;
 use std::sync::Arc;
 use std::thread::available_parallelism;
@@ -31,7 +30,7 @@ static CACHED_WORLDS: OnceCell<LruCache<usize, World>> = OnceCell::new();
 #[handler]
 fn cached_queries(req: &mut Request, res: &mut Response) -> Result<(), Error> {
     let count = req.query::<u16>("q").unwrap_or(1);
-    let count = cmp::min(500, cmp::max(1, count));
+    let count = count.clamp(1, 500);
     let mut worlds = Vec::with_capacity(count as usize);
     let mut rng = SmallRng::from_os_rng();
     for _ in 0..count {
