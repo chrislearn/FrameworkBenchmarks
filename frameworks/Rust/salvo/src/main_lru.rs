@@ -1,8 +1,7 @@
-// #[global_allocator]
-// static ALLOC: snmalloc_rs::SnMalloc = snmalloc_rs::SnMalloc;
-// #[global_allocator]
-// static GLOBAL: mimalloc::MiMalloc = mimalloc::MiMalloc;
+#[global_allocator]
+static GLOBAL: mimalloc::MiMalloc = mimalloc::MiMalloc;
 
+use std::cell::RefCell;
 use std::num::NonZeroUsize;
 use std::sync::Arc;
 use std::thread::available_parallelism;
@@ -14,6 +13,10 @@ use lru::LruCache;
 use once_cell::sync::OnceCell;
 use rand::rngs::SmallRng;
 use rand::{Rng, SeedableRng};
+
+thread_local! {
+    static RNG: RefCell<SmallRng> = RefCell::new(SmallRng::from_os_rng());
+}
 use salvo::conn::tcp::TcpAcceptor;
 use salvo::http::header::{self, HeaderValue};
 use salvo::http::ResBody;
@@ -32,14 +35,16 @@ fn cached_queries(req: &mut Request, res: &mut Response) -> Result<(), Error> {
     let count = req.query::<u16>("q").unwrap_or(1);
     let count = count.clamp(1, 500);
     let mut worlds = Vec::with_capacity(count as usize);
-    let mut rng = SmallRng::from_os_rng();
-    for _ in 0..count {
-        let idx = rng.random_range(0..10_000);
-        unsafe {
-            let w = CACHED_WORLDS.get_unchecked().peek(&idx).cloned().unwrap();
-            worlds.push(w);
+    RNG.with(|rng| {
+        let mut rng = rng.borrow_mut();
+        for _ in 0..count {
+            let idx = rng.random_range(0..10_000);
+            unsafe {
+                let w = CACHED_WORLDS.get_unchecked().peek(&idx).cloned().unwrap();
+                worlds.push(w);
+            }
         }
-    }
+    });
     let data = serde_json::to_vec(&worlds)?;
     let headers = res.headers_mut();
     headers.insert(header::SERVER, HeaderValue::from_static("salvo"));

@@ -1,3 +1,4 @@
+use std::cell::RefCell;
 use std::collections::HashMap;
 use std::fmt::Write;
 use std::io;
@@ -8,6 +9,10 @@ use rand::rngs::SmallRng;
 use rand::{Rng, SeedableRng};
 use tokio_postgres::types::ToSql;
 use tokio_postgres::{self, Client, NoTls, Statement};
+
+thread_local! {
+    static RNG: RefCell<SmallRng> = RefCell::new(SmallRng::from_os_rng());
+}
 
 use crate::models_pg::*;
 
@@ -71,20 +76,21 @@ impl PgConnection {
 
     #[allow(dead_code)]
     pub async fn get_world(&self) -> DbResult<World> {
-        let mut rng = SmallRng::from_os_rng();
-        let id: i32 = rng.random_range(1..10_001);
+        let id: i32 = RNG.with(|rng| rng.borrow_mut().random_range(1..10_001));
         self.query_one_world(id).await
     }
     pub async fn get_worlds(&self, count: u16) -> DbResult<Vec<World>> {
         let worlds = {
-            let mut rng = SmallRng::from_os_rng();
             let between = Uniform::new(1, 10_001).unwrap();
-            (0..count)
-                .map(|_| {
-                    let id = between.sample(&mut rng);
-                    self.query_one_world(id)
-                })
-                .collect::<FuturesUnordered<_>>()
+            RNG.with(|rng| {
+                let mut rng = rng.borrow_mut();
+                (0..count)
+                    .map(|_| {
+                        let id = between.sample(&mut *rng);
+                        self.query_one_world(id)
+                    })
+                    .collect::<FuturesUnordered<_>>()
+            })
         };
 
         worlds.try_collect().await
@@ -93,19 +99,21 @@ impl PgConnection {
     #[allow(dead_code)]
     pub async fn update(&self, count: u16) -> DbResult<Vec<World>> {
         let worlds = {
-            let mut rng = SmallRng::from_os_rng();
             let between = Uniform::new(1, 10_001).unwrap();
-            (0..count)
-                .map(|_| {
-                    let id: i32 = between.sample(&mut rng);
-                    let w_id: i32 = between.sample(&mut rng);
-                    async move {
-                        let mut world = self.query_one_world(w_id).await?;
-                        world.randomnumber = id;
-                        Ok(world)
-                    }
-                })
-                .collect::<FuturesUnordered<_>>()
+            RNG.with(|rng| {
+                let mut rng = rng.borrow_mut();
+                (0..count)
+                    .map(|_| {
+                        let id: i32 = between.sample(&mut *rng);
+                        let w_id: i32 = between.sample(&mut *rng);
+                        async move {
+                            let mut world = self.query_one_world(w_id).await?;
+                            world.randomnumber = id;
+                            Ok(world)
+                        }
+                    })
+                    .collect::<FuturesUnordered<_>>()
+            })
         };
 
         let worlds = worlds.try_collect::<Vec<_>>().await?;

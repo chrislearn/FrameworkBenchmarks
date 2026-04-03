@@ -1,8 +1,7 @@
-// #[global_allocator]
-// static ALLOC: snmalloc_rs::SnMalloc = snmalloc_rs::SnMalloc;
-// #[global_allocator]
-// static GLOBAL: mimalloc::MiMalloc = mimalloc::MiMalloc;
+#[global_allocator]
+static GLOBAL: mimalloc::MiMalloc = mimalloc::MiMalloc;
 
+use std::cell::RefCell;
 use std::fmt::Write;
 use std::sync::Arc;
 use std::thread::available_parallelism;
@@ -13,6 +12,10 @@ use dotenvy::dotenv;
 use once_cell::sync::OnceCell;
 use rand::rngs::SmallRng;
 use rand::{Rng, SeedableRng};
+
+thread_local! {
+    static RNG: RefCell<SmallRng> = RefCell::new(SmallRng::from_os_rng());
+}
 use salvo::conn::tcp::TcpAcceptor;
 use salvo::http::header::{self, HeaderValue};
 use salvo::http::ResBody;
@@ -33,8 +36,7 @@ fn pool() -> &'static PgPool {
 }
 #[handler]
 async fn world_row(res: &mut Response) -> Result<(), Error> {
-    let mut rng = SmallRng::from_os_rng();
-    let random_id = rng.random_range(1..10_001);
+    let random_id = RNG.with(|rng| rng.borrow_mut().random_range(1..10_001));
 
     let conn = pool().acquire().await?;
     let world = fetch_world(conn, random_id).await?;

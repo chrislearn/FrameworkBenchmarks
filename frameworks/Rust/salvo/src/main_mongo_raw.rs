@@ -1,8 +1,7 @@
-// #[global_allocator]
-// static ALLOC: snmalloc_rs::SnMalloc = snmalloc_rs::SnMalloc;
-// #[global_allocator]
-// static GLOBAL: mimalloc::MiMalloc = mimalloc::MiMalloc;
+#[global_allocator]
+static GLOBAL: mimalloc::MiMalloc = mimalloc::MiMalloc;
 
+use std::cell::RefCell;
 use std::thread::available_parallelism;
 use std::time::Duration;
 
@@ -15,6 +14,10 @@ use mongodb::{
 };
 use rand::rngs::SmallRng;
 use rand::{Rng, SeedableRng};
+
+thread_local! {
+    static RNG: RefCell<SmallRng> = RefCell::new(SmallRng::from_os_rng());
+}
 use salvo::conn::tcp::TcpAcceptor;
 use salvo::http::header::{self, HeaderValue};
 use salvo::http::ResBody;
@@ -29,8 +32,7 @@ use models_mongo::*;
 
 #[handler]
 async fn world_row(res: &mut Response, depot: &mut Depot) -> Result<(), Error> {
-    let mut rng = SmallRng::from_os_rng();
-    let random_id = rng.random_range(1..10_001);
+    let random_id = RNG.with(|rng| rng.borrow_mut().random_range(1..10_001));
 
     let db = depot.obtain::<Database>().unwrap();
     let world = find_world_by_id(db.clone(), random_id).await?;
@@ -48,11 +50,10 @@ async fn queries(req: &mut Request, depot: &mut Depot, res: &mut Response) -> Re
     let count = req.query::<u16>("q").unwrap_or(1);
     let count = count.clamp(1, 500);
 
-    let mut rng = SmallRng::from_os_rng();
-    let mut ids: Vec<i32> = Vec::with_capacity(count as usize);
-    for _ in 0..count {
-        ids.push(rng.random_range(1..10_001));
-    }
+    let ids: Vec<i32> = RNG.with(|rng| {
+        let mut rng = rng.borrow_mut();
+        (0..count).map(|_| rng.random_range(1..10_001)).collect()
+    });
     let db = depot.obtain::<Database>().unwrap();
     let worlds = find_worlds(db.clone(), ids).await?;
 
@@ -69,18 +70,19 @@ async fn updates(req: &mut Request, depot: &mut Depot, res: &mut Response) -> Re
     let count = req.query::<u16>("q").unwrap_or(1);
     let count = count.clamp(1, 500);
 
-    let mut rng = SmallRng::from_os_rng();
-
-    let mut ids: Vec<i32> = Vec::with_capacity(count as usize);
-    for _ in 0..count {
-        ids.push(rng.random_range(1..10_001));
-    }
+    let ids: Vec<i32> = RNG.with(|rng| {
+        let mut rng = rng.borrow_mut();
+        (0..count).map(|_| rng.random_range(1..10_001)).collect()
+    });
 
     let db = depot.obtain::<Database>().unwrap();
     let mut worlds = find_worlds(db.clone(), ids).await?;
-    for world in &mut worlds {
-        world.random_number = rng.random_range(1..10_001);
-    }
+    RNG.with(|rng| {
+        let mut rng = rng.borrow_mut();
+        for world in &mut worlds {
+            world.random_number = rng.random_range(1..10_001);
+        }
+    });
 
     let data = serde_json::to_vec(&worlds)?;
     update_worlds(db.clone(), worlds).await?;

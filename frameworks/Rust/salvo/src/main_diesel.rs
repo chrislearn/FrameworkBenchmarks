@@ -1,12 +1,11 @@
-// #[global_allocator]
-// static ALLOC: snmalloc_rs::SnMalloc = snmalloc_rs::SnMalloc;
-// #[global_allocator]
-// static GLOBAL: mimalloc::MiMalloc = mimalloc::MiMalloc;
+#[global_allocator]
+static GLOBAL: mimalloc::MiMalloc = mimalloc::MiMalloc;
 
 #[macro_use]
 extern crate diesel;
 
 use bytes::Bytes;
+use std::cell::RefCell;
 use std::fmt::Write;
 use std::sync::Arc;
 use std::thread::available_parallelism;
@@ -18,6 +17,10 @@ use dotenvy::dotenv;
 use once_cell::sync::OnceCell;
 use rand::rngs::SmallRng;
 use rand::{Rng, SeedableRng};
+
+thread_local! {
+    static RNG: RefCell<SmallRng> = RefCell::new(SmallRng::from_os_rng());
+}
 use salvo::conn::tcp::TcpAcceptor;
 use salvo::http::header::{self, HeaderValue};
 use salvo::http::ResBody;
@@ -49,8 +52,7 @@ fn create_pool(database_url: &str, size: u32) -> Result<PgPool, PoolError> {
 
 #[handler]
 async fn world_row(res: &mut Response) -> Result<(), Error> {
-    let mut rng = SmallRng::from_os_rng();
-    let random_id = rng.random_range(1..10_001);
+    let random_id = RNG.with(|rng| rng.borrow_mut().random_range(1..10_001));
     let mut conn = connect()?;
     let world = world::table.find(random_id).first::<World>(&mut conn)?;
     drop(conn);
@@ -68,13 +70,15 @@ async fn queries(req: &mut Request, res: &mut Response) -> Result<(), Error> {
     let count = req.query::<u16>("q").unwrap_or(1);
     let count = count.clamp(1, 500);
     let mut worlds = Vec::with_capacity(count as usize);
-    let mut rng = SmallRng::from_os_rng();
     let mut conn = connect()?;
-    for _ in 0..count {
-        let id = rng.random_range(1..10_001);
-        let w = world::table.find(id).get_result::<World>(&mut conn)?;
-        worlds.push(w);
-    }
+    RNG.with(|rng| {
+        let mut rng = rng.borrow_mut();
+        for _ in 0..count {
+            let id = rng.random_range(1..10_001);
+            let w = world::table.find(id).get_result::<World>(&mut conn).unwrap();
+            worlds.push(w);
+        }
+    });
     drop(conn);
 
     let data = serde_json::to_vec(&worlds)?;
@@ -91,13 +95,15 @@ async fn updates(req: &mut Request, res: &mut Response) -> Result<(), Error> {
     let count = count.clamp(1, 500);
     let mut conn = connect()?;
     let mut worlds = Vec::with_capacity(count as usize);
-    let mut rng = SmallRng::from_os_rng();
-    for _ in 0..count {
-        let w_id: i32 = rng.random_range(1..10_001);
-        let mut w = world::table.find(w_id).first::<World>(&mut conn)?;
-        w.randomnumber = rng.random_range(1..10_001);
-        worlds.push(w);
-    }
+    RNG.with(|rng| {
+        let mut rng = rng.borrow_mut();
+        for _ in 0..count {
+            let w_id: i32 = rng.random_range(1..10_001);
+            let mut w = world::table.find(w_id).first::<World>(&mut conn).unwrap();
+            w.randomnumber = rng.random_range(1..10_001);
+            worlds.push(w);
+        }
+    });
     worlds.sort_by_key(|w| w.id);
     conn.transaction::<(), Error, _>(|conn| {
         for w in &worlds {

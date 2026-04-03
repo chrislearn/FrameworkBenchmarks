@@ -1,8 +1,7 @@
-// #[global_allocator]
-// static ALLOC: snmalloc_rs::SnMalloc = snmalloc_rs::SnMalloc;
-// #[global_allocator]
-// static GLOBAL: mimalloc::MiMalloc = mimalloc::MiMalloc;
+#[global_allocator]
+static GLOBAL: mimalloc::MiMalloc = mimalloc::MiMalloc;
 
+use std::cell::RefCell;
 use std::fmt::Write;
 use std::sync::Arc;
 use std::thread::available_parallelism;
@@ -15,6 +14,10 @@ use futures_util::{stream::FuturesUnordered, TryStreamExt};
 use once_cell::sync::OnceCell;
 use rand::rngs::SmallRng;
 use rand::{Rng, SeedableRng};
+
+thread_local! {
+    static RNG: RefCell<SmallRng> = RefCell::new(SmallRng::from_os_rng());
+}
 use salvo::conn::tcp::TcpAcceptor;
 use salvo::http::header::{self, HeaderValue};
 use salvo::http::ResBody;
@@ -34,8 +37,7 @@ fn pool() -> &'static Pool {
 }
 #[handler]
 async fn world_row(res: &mut Response) -> Result<(), Error> {
-    let mut rng = SmallRng::from_os_rng();
-    let random_id = rng.random_range(1..10_001);
+    let random_id = RNG.with(|rng| rng.borrow_mut().random_range(1..10_001));
 
     let client = pool().get().await?;
     let select = prepare_fetch_world_by_id_statement(&client).await;
@@ -55,15 +57,17 @@ async fn queries(req: &mut Request, res: &mut Response) -> Result<(), Error> {
     let count = req.query::<u16>("q").unwrap_or(1);
     let count = count.clamp(1, 500);
 
-    let mut rng = SmallRng::from_os_rng();
     let client = pool().get().await?;
     let select = prepare_fetch_world_by_id_statement(&client).await;
-    let future_worlds = FuturesUnordered::new();
-
-    for _ in 0..count {
-        let w_id = (rng.random::<u32>() % 10_000 + 1) as i32;
-        future_worlds.push(fetch_world_by_id(&client, w_id, &select));
-    }
+    let future_worlds = RNG.with(|rng| {
+        let mut rng = rng.borrow_mut();
+        let future_worlds = FuturesUnordered::new();
+        for _ in 0..count {
+            let w_id = (rng.random::<u32>() % 10_000 + 1) as i32;
+            future_worlds.push(fetch_world_by_id(&client, w_id, &select));
+        }
+        future_worlds
+    });
     let worlds: Vec<World> = future_worlds.try_collect().await?;
     drop(client);
 
@@ -80,26 +84,32 @@ async fn updates(req: &mut Request, res: &mut Response) -> Result<(), Error> {
     let count = req.query::<u16>("q").unwrap_or(1);
     let count = count.clamp(1, 500);
 
-    let mut rng = SmallRng::from_os_rng();
     let client = pool().get().await?;
     let select = prepare_fetch_world_by_id_statement(&client).await;
 
-    let future_worlds = FuturesUnordered::new();
-
-    for _ in 0..count {
-        let query_id = rng.random_range(1..10_001);
-        future_worlds.push(fetch_world_by_id(&client, query_id, &select));
-    }
+    let future_worlds = RNG.with(|rng| {
+        let mut rng = rng.borrow_mut();
+        let future_worlds = FuturesUnordered::new();
+        for _ in 0..count {
+            let query_id = rng.random_range(1..10_001);
+            future_worlds.push(fetch_world_by_id(&client, query_id, &select));
+        }
+        future_worlds
+    });
 
     let worlds: Vec<World> = future_worlds.try_collect().await?;
     let update = prepare_update_world_by_id_statement(&client).await;
 
-    let future_world_updates = FuturesUnordered::new();
-    for w in &worlds {
-        let random_id = rng.random_range(1..10_001);
-        let w_id = w.id;
-        future_world_updates.push(update_world(&client, &update, random_id, w_id));
-    }
+    let future_world_updates = RNG.with(|rng| {
+        let mut rng = rng.borrow_mut();
+        let future_world_updates = FuturesUnordered::new();
+        for w in &worlds {
+            let random_id = rng.random_range(1..10_001);
+            let w_id = w.id;
+            future_world_updates.push(update_world(&client, &update, random_id, w_id));
+        }
+        future_world_updates
+    });
     let _world_updates: Vec<u64> = future_world_updates.try_collect().await?;
     drop(client);
 
