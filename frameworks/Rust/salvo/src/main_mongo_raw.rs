@@ -9,8 +9,8 @@ use anyhow::Error;
 use bytes::Bytes;
 use dotenvy::dotenv;
 use mongodb::{
-    options::{ClientOptions, Compressor},
     Client, Database,
+    options::{ClientOptions, Compressor},
 };
 use rand::rngs::SmallRng;
 use rand::{Rng, SeedableRng};
@@ -19,8 +19,8 @@ thread_local! {
     static RNG: RefCell<SmallRng> = RefCell::new(SmallRng::from_os_rng());
 }
 use salvo::conn::tcp::TcpAcceptor;
-use salvo::http::header::{self, HeaderValue};
 use salvo::http::ResBody;
+use salvo::http::header::{self, HeaderValue};
 use salvo::prelude::*;
 
 mod db_mongo_raw;

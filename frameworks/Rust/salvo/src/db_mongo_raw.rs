@@ -1,8 +1,8 @@
-use futures_util::{stream::FuturesUnordered, TryStreamExt};
+use futures_util::{TryStreamExt, stream::FuturesUnordered};
 use mongodb::{
-    bson::{doc, RawDocumentBuf},
-    error::Error,
     Database,
+    bson::{RawDocumentBuf, doc},
+    error::Error,
 };
 
 use crate::World;

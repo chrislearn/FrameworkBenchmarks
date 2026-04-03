@@ -13,14 +13,10 @@ use serde::Serialize;
 
 mod utils;
 
-
-
 #[derive(Serialize)]
 pub struct Message {
     pub message: &'static str,
 }
-
-
 
 #[handler]
 fn json(res: &mut Response) {

@@ -10,7 +10,7 @@ use anyhow::Error;
 use bytes::Bytes;
 use deadpool_postgres::Pool;
 use dotenvy::dotenv;
-use futures_util::{stream::FuturesUnordered, TryStreamExt};
+use futures_util::{TryStreamExt, stream::FuturesUnordered};
 use once_cell::sync::OnceCell;
 use rand::rngs::SmallRng;
 use rand::{Rng, SeedableRng};
@@ -19,8 +19,8 @@ thread_local! {
     static RNG: RefCell<SmallRng> = RefCell::new(SmallRng::from_os_rng());
 }
 use salvo::conn::tcp::TcpAcceptor;
-use salvo::http::header::{self, HeaderValue};
 use salvo::http::ResBody;
+use salvo::http::header::{self, HeaderValue};
 use salvo::prelude::*;
 
 mod db_pg_pool;

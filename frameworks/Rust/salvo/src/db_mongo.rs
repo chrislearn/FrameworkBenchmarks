@@ -1,5 +1,5 @@
-use futures_util::{stream::FuturesUnordered, StreamExt, TryStreamExt};
-use mongodb::{bson::doc, error::Error, Database};
+use futures_util::{StreamExt, TryStreamExt, stream::FuturesUnordered};
+use mongodb::{Database, bson::doc, error::Error};
 
 use crate::{Fortune, World};
 

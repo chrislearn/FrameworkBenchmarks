@@ -1,7 +1,7 @@
 use sqlx::{
+    Arguments, Error, PgPool, Postgres,
     pool::PoolConnection,
     postgres::{PgArguments, PgPoolOptions},
-    Arguments, Error, PgPool, Postgres,
 };
 
 use crate::{Fortune, World};
