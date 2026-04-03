@@ -17,7 +17,7 @@ pub async fn create_pool(database_url: String, max_pool_size: u32, min_pool_size
 
 pub async fn fetch_world(mut conn: PoolConnection<Postgres>, number: i32) -> Result<World, Error> {
     let mut args = PgArguments::default();
-    args.add(number);
+    let _ = args.add(number);
 
     let world: World = sqlx::query_as_with("SELECT id, randomnumber FROM World WHERE id = $1", args)
         .fetch_one(&mut *conn)

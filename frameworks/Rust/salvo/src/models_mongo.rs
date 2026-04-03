@@ -1,6 +1,7 @@
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
+#[allow(dead_code)]
 pub struct Fortune {
     pub id: i32,
     pub message: String,

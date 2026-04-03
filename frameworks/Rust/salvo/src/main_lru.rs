@@ -10,7 +10,7 @@ use std::thread::available_parallelism;
 
 use anyhow::Error;
 use bytes::Bytes;
-use dotenv::dotenv;
+use dotenvy::dotenv;
 use lru::LruCache;
 use once_cell::sync::OnceCell;
 use rand::rngs::SmallRng;
@@ -33,9 +33,9 @@ fn cached_queries(req: &mut Request, res: &mut Response) -> Result<(), Error> {
     let count = req.query::<u16>("q").unwrap_or(1);
     let count = cmp::min(500, cmp::max(1, count));
     let mut worlds = Vec::with_capacity(count as usize);
-    let mut rng = SmallRng::from_entropy();
+    let mut rng = SmallRng::from_os_rng();
     for _ in 0..count {
-        let idx = rng.gen_range(0..10_000);
+        let idx = rng.random_range(0..10_000);
         unsafe {
             let w = CACHED_WORLDS.get_unchecked().peek(&idx).cloned().unwrap();
             worlds.push(w);

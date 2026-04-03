@@ -8,7 +8,7 @@ pub async fn find_world_by_id(db: Database, id: i32) -> Result<World, Error> {
 
     let filter = doc! { "_id": id as f32 };
     let world: World = world_collection
-        .find_one(Some(filter), None)
+        .find_one(filter)
         .await?
         .expect("expected world, found none");
     Ok(world)
@@ -24,7 +24,7 @@ pub async fn find_worlds(db: Database, ids: Vec<i32>) -> Result<Vec<World>, Erro
 
 pub async fn fetch_fortunes(db: Database) -> Result<Vec<Fortune>, Error> {
     let fortune_collection = db.collection::<Fortune>("fortune");
-    let mut fortune_cursor = fortune_collection.find(None, None).await?;
+    let mut fortune_cursor = fortune_collection.find(doc! {}).await?;
     let mut fortunes: Vec<Fortune> = Vec::new();
     while let Some(doc) = fortune_cursor.next().await {
         fortunes.push(doc.expect("could not load fortune"));
@@ -44,7 +44,7 @@ pub async fn update_worlds(db: Database, worlds: Vec<World>) -> Result<bool, Err
         "q": { "id": world.id }, "u": { "$set": { "randomNumber": world.random_number }}
         });
     }
-    db.run_command(doc! {"update": "world", "updates": updates, "ordered": false}, None)
+    db.run_command(doc! {"update": "world", "updates": updates, "ordered": false})
         .await
         .expect("could not update worlds");
 

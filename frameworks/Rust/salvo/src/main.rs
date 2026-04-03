@@ -66,7 +66,6 @@ fn main() {
 }
 
 async fn serve(router: Arc<Router>) {
-    // let acceptor: TcpAcceptor = utils::reuse_listener().unwrap().try_into().unwrap();
     let acceptor: TcpAcceptor = utils::reuse_listener().unwrap().try_into().unwrap();
     let mut server = Server::new(acceptor);
     let http1 = server.http1_mut();

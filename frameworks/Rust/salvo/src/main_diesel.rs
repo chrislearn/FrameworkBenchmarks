@@ -15,7 +15,7 @@ use std::thread::available_parallelism;
 use anyhow::Error;
 use diesel::prelude::*;
 use diesel::r2d2::{ConnectionManager, Pool, PoolError, PooledConnection};
-use dotenv::dotenv;
+use dotenvy::dotenv;
 use once_cell::sync::OnceCell;
 use rand::rngs::SmallRng;
 use rand::{Rng, SeedableRng};
@@ -50,8 +50,8 @@ fn create_pool(database_url: &str, size: u32) -> Result<PgPool, PoolError> {
 
 #[handler]
 async fn world_row(res: &mut Response) -> Result<(), Error> {
-    let mut rng = SmallRng::from_entropy();
-    let random_id = rng.gen_range(1..10_001);
+    let mut rng = SmallRng::from_os_rng();
+    let random_id = rng.random_range(1..10_001);
     let mut conn = connect()?;
     let world = world::table.find(random_id).first::<World>(&mut conn)?;
     drop(conn);
@@ -69,10 +69,10 @@ async fn queries(req: &mut Request, res: &mut Response) -> Result<(), Error> {
     let count = req.query::<u16>("q").unwrap_or(1);
     let count = cmp::min(500, cmp::max(1, count));
     let mut worlds = Vec::with_capacity(count as usize);
-    let mut rng = SmallRng::from_entropy();
+    let mut rng = SmallRng::from_os_rng();
     let mut conn = connect()?;
     for _ in 0..count {
-        let id = rng.gen_range(1..10_001);
+        let id = rng.random_range(1..10_001);
         let w = world::table.find(id).get_result::<World>(&mut conn)?;
         worlds.push(w);
     }
@@ -92,11 +92,11 @@ async fn updates(req: &mut Request, res: &mut Response) -> Result<(), Error> {
     let count = cmp::min(500, cmp::max(1, count));
     let mut conn = connect()?;
     let mut worlds = Vec::with_capacity(count as usize);
-    let mut rng = SmallRng::from_entropy();
+    let mut rng = SmallRng::from_os_rng();
     for _ in 0..count {
-        let w_id: i32 = rng.gen_range(1..10_001);
+        let w_id: i32 = rng.random_range(1..10_001);
         let mut w = world::table.find(w_id).first::<World>(&mut conn)?;
-        w.randomnumber = rng.gen_range(1..10_001);
+        w.randomnumber = rng.random_range(1..10_001);
         worlds.push(w);
     }
     worlds.sort_by_key(|w| w.id);

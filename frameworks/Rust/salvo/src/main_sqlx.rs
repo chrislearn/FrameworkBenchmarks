@@ -9,7 +9,7 @@ use std::thread::available_parallelism;
 
 use anyhow::Error;
 use bytes::Bytes;
-use dotenv::dotenv;
+use dotenvy::dotenv;
 use once_cell::sync::OnceCell;
 use rand::rngs::SmallRng;
 use rand::{Rng, SeedableRng};
@@ -33,8 +33,8 @@ fn pool() -> &'static PgPool {
 }
 #[handler]
 async fn world_row(res: &mut Response) -> Result<(), Error> {
-    let mut rng = SmallRng::from_entropy();
-    let random_id = rng.gen_range(1..10_001);
+    let mut rng = SmallRng::from_os_rng();
+    let random_id = rng.random_range(1..10_001);
 
     let conn = pool().acquire().await?;
     let world = fetch_world(conn, random_id).await?;

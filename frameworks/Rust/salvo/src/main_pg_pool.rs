@@ -11,7 +11,7 @@ use std::thread::available_parallelism;
 use anyhow::Error;
 use bytes::Bytes;
 use deadpool_postgres::Pool;
-use dotenv::dotenv;
+use dotenvy::dotenv;
 use futures_util::{stream::FuturesUnordered, TryStreamExt};
 use once_cell::sync::OnceCell;
 use rand::rngs::SmallRng;
@@ -35,8 +35,8 @@ fn pool() -> &'static Pool {
 }
 #[handler]
 async fn world_row(res: &mut Response) -> Result<(), Error> {
-    let mut rng = SmallRng::from_entropy();
-    let random_id = rng.gen_range(1..10_001);
+    let mut rng = SmallRng::from_os_rng();
+    let random_id = rng.random_range(1..10_001);
 
     let client = pool().get().await?;
     let select = prepare_fetch_world_by_id_statement(&client).await;
@@ -56,13 +56,13 @@ async fn queries(req: &mut Request, res: &mut Response) -> Result<(), Error> {
     let count = req.query::<u16>("q").unwrap_or(1);
     let count = cmp::min(500, cmp::max(1, count));
 
-    let mut rng = SmallRng::from_entropy();
+    let mut rng = SmallRng::from_os_rng();
     let client = pool().get().await?;
     let select = prepare_fetch_world_by_id_statement(&client).await;
     let future_worlds = FuturesUnordered::new();
 
     for _ in 0..count {
-        let w_id = (rng.gen::<u32>() % 10_000 + 1) as i32;
+        let w_id = (rng.random::<u32>() % 10_000 + 1) as i32;
         future_worlds.push(fetch_world_by_id(&client, w_id, &select));
     }
     let worlds: Vec<World> = future_worlds.try_collect().await?;
@@ -81,14 +81,14 @@ async fn updates(req: &mut Request, res: &mut Response) -> Result<(), Error> {
     let count = req.query::<u16>("q").unwrap_or(1);
     let count = cmp::min(500, cmp::max(1, count));
 
-    let mut rng = SmallRng::from_entropy();
+    let mut rng = SmallRng::from_os_rng();
     let client = pool().get().await?;
     let select = prepare_fetch_world_by_id_statement(&client).await;
 
     let future_worlds = FuturesUnordered::new();
 
     for _ in 0..count {
-        let query_id = rng.gen_range(1..10_001);
+        let query_id = rng.random_range(1..10_001);
         future_worlds.push(fetch_world_by_id(&client, query_id, &select));
     }
 
@@ -97,7 +97,7 @@ async fn updates(req: &mut Request, res: &mut Response) -> Result<(), Error> {
 
     let future_world_updates = FuturesUnordered::new();
     for w in &worlds {
-        let random_id = rng.gen_range(1..10_001);
+        let random_id = rng.random_range(1..10_001);
         let w_id = w.id;
         future_world_updates.push(update_world(&client, &update, random_id, w_id));
     }

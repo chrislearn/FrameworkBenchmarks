@@ -1,4 +1,4 @@
-FROM rust:1.78-buster
+FROM rust:1.94-bookworm
 
 ADD ./ /salvo
 WORKDIR /salvo

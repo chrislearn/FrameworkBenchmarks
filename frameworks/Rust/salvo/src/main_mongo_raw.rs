@@ -9,7 +9,7 @@ use std::time::Duration;
 
 use anyhow::Error;
 use bytes::Bytes;
-use dotenv::dotenv;
+use dotenvy::dotenv;
 use mongodb::{
     options::{ClientOptions, Compressor},
     Client, Database,
@@ -30,8 +30,8 @@ use models_mongo::*;
 
 #[handler]
 async fn world_row(res: &mut Response, depot: &mut Depot) -> Result<(), Error> {
-    let mut rng = SmallRng::from_entropy();
-    let random_id = rng.gen_range(1..10_001);
+    let mut rng = SmallRng::from_os_rng();
+    let random_id = rng.random_range(1..10_001);
 
     let db = depot.obtain::<Database>().unwrap();
     let world = find_world_by_id(db.clone(), random_id).await?;
@@ -49,10 +49,10 @@ async fn queries(req: &mut Request, depot: &mut Depot, res: &mut Response) -> Re
     let count = req.query::<u16>("q").unwrap_or(1);
     let count = cmp::min(500, cmp::max(1, count));
 
-    let mut rng = SmallRng::from_entropy();
+    let mut rng = SmallRng::from_os_rng();
     let mut ids: Vec<i32> = Vec::with_capacity(count as usize);
     for _ in 0..count {
-        ids.push(rng.gen_range(1..10_001));
+        ids.push(rng.random_range(1..10_001));
     }
     let db = depot.obtain::<Database>().unwrap();
     let worlds = find_worlds(db.clone(), ids).await?;
@@ -70,17 +70,17 @@ async fn updates(req: &mut Request, depot: &mut Depot, res: &mut Response) -> Re
     let count = req.query::<u16>("q").unwrap_or(1);
     let count = cmp::min(500, cmp::max(1, count));
 
-    let mut rng = SmallRng::from_entropy();
+    let mut rng = SmallRng::from_os_rng();
 
     let mut ids: Vec<i32> = Vec::with_capacity(count as usize);
     for _ in 0..count {
-        ids.push(rng.gen_range(1..10_001));
+        ids.push(rng.random_range(1..10_001));
     }
 
     let db = depot.obtain::<Database>().unwrap();
     let mut worlds = find_worlds(db.clone(), ids).await?;
     for world in &mut worlds {
-        world.random_number = rng.gen_range(1..10_001);
+        world.random_number = rng.random_range(1..10_001);
     }
 
     let data = serde_json::to_vec(&worlds)?;
@@ -140,7 +140,7 @@ async fn serve() {
     let database = client.database("hello_world");
 
     let router = Router::new()
-        .hoop(salvo::affix::inject(database))
+        .hoop(salvo::affix_state::inject(database))
         .push(Router::with_path("db").get(world_row))
         .push(Router::with_path("queries").get(queries))
         .push(Router::with_path("updates").get(updates));

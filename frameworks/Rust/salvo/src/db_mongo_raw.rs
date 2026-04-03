@@ -13,7 +13,7 @@ pub async fn find_world_by_id(db: Database, id: i32) -> Result<World, Error> {
     let filter = doc! { "_id": id as f32 };
 
     let raw: RawDocumentBuf = world_collection
-        .find_one(Some(filter), None)
+        .find_one(filter)
         .await
         .unwrap()
         .expect("expected world, found none");
@@ -54,7 +54,7 @@ pub async fn update_worlds(db: Database, worlds: Vec<World>) -> Result<bool, Err
         });
     }
 
-    db.run_command(doc! {"update": "world", "updates": updates, "ordered": false}, None)
+    db.run_command(doc! {"update": "world", "updates": updates, "ordered": false})
         .await
         .expect("could not update worlds");
 
